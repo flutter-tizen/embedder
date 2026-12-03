@@ -193,6 +193,32 @@ TEST_F(FlutterTizenEngineTest, RunDoesExpectedInitialization) {
   modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
 }
 
+TEST_F(FlutterTizenEngineTest, NonOwningViewRejectsSecondAttachment) {
+  EngineModifier modifier(engine_);
+  auto run = [](size_t version, const FlutterRendererConfig* config,
+                const FlutterProjectArgs* args, void* user_data,
+                auto engine_out) {
+    *engine_out = reinterpret_cast<EngineHandle>(1);
+    return kSuccess;
+  };
+  modifier.embedder_api().Run = MOCK_ENGINE_PROC(Run, run);
+  StubPostStartCalls(engine_);
+  ASSERT_TRUE(engine_->RunEngine());
+  modifier.SetRendererConfigType(kOpenGL);
+
+  auto window = std::make_unique<TestTizenWindow>();
+  FlutterTizenView view(kImplicitViewId, std::move(window), engine_,
+                        FlutterDesktopRendererType::kEGL, 1.0);
+  ASSERT_EQ(engine_->view(), &view);
+
+  FlutterDesktopWindowProperties properties = {};
+  properties.renderer_type = FlutterDesktopRendererType::kEGL;
+  EXPECT_EQ(FlutterDesktopViewCreateFromNewWindowNonOwning(
+                properties, reinterpret_cast<FlutterDesktopEngineRef>(engine_)),
+            nullptr);
+  EXPECT_EQ(engine_->view(), &view);
+}
+
 TEST_F(FlutterTizenEngineTest, SpawnUsesDefaultConfiguration) {
   auto parent =
       CreateEngine(FlutterDesktopUIThreadPolicy::kRunOnSeparateThread);

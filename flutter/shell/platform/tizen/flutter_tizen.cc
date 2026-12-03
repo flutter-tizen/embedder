@@ -221,6 +221,10 @@ FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindowNonOwning(
   if (!engine) {
     return nullptr;
   }
+  if (engine->view()) {
+    FT_LOG(Error) << "The engine already has an attached view.";
+    return nullptr;
+  }
   if (!engine->IsViewRendererCompatible(window_properties.renderer_type)) {
     FT_LOG(Error) << "The requested view renderer is incompatible with the "
                      "renderer configuration of the running engine.";
@@ -248,6 +252,10 @@ FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindowNonOwning(
   auto view = std::make_unique<flutter::FlutterTizenView>(
       flutter::kImplicitViewId, std::move(window), engine,
       window_properties.renderer_type, window_properties.user_pixel_ratio);
+  if (!engine->renderer() || !engine->renderer()->IsValid()) {
+    FT_LOG(Error) << "Failed to initialize the view renderer.";
+    return nullptr;
+  }
   view->SendInitialGeometry();
   return reinterpret_cast<FlutterDesktopViewRef>(view.release());
 }
