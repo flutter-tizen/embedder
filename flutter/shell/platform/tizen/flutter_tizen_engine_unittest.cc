@@ -14,6 +14,8 @@ namespace flutter {
 namespace testing {
 namespace {
 
+using EngineHandle = FLUTTER_API_SYMBOL(FlutterEngine);
+
 class TestTizenWindow : public TizenWindow {
  public:
   TestTizenWindow() : TizenWindow({}, false, true, false) {
@@ -203,24 +205,24 @@ TEST_F(FlutterTizenEngineTest, SpawnUsesDefaultConfiguration) {
     StubPostStartCalls(child.get());
 
     bool spawn_called = false;
-    modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(
-        Spawn, ([&spawn_called, child_engine = child.get()](
-                    auto engine, const FlutterSpawnConfig* config,
-                    FLUTTER_API_SYMBOL(FlutterEngine) * engine_out) {
-          spawn_called = true;
-          EXPECT_EQ(engine,
-                    reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(1));
-          EXPECT_NE(config, nullptr);
-          EXPECT_EQ(config->struct_size, sizeof(FlutterSpawnConfig));
-          EXPECT_EQ(config->dart_entrypoint, nullptr);
-          EXPECT_EQ(config->dart_entrypoint_library, nullptr);
-          EXPECT_STREQ(config->initial_route, "/");
-          EXPECT_EQ(config->dart_entrypoint_argc, 0);
-          EXPECT_EQ(config->dart_entrypoint_args, nullptr);
-          EXPECT_EQ(config->user_data, child_engine);
-          *engine_out = reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2);
-          return kSuccess;
-        }));
+    auto spawn = [&spawn_called, child_engine = child.get()](
+                     auto engine, const FlutterSpawnConfig* config,
+                     auto engine_out) {
+      spawn_called = true;
+      auto expected_engine = reinterpret_cast<EngineHandle>(1);
+      EXPECT_EQ(engine, expected_engine);
+      EXPECT_NE(config, nullptr);
+      EXPECT_EQ(config->struct_size, sizeof(FlutterSpawnConfig));
+      EXPECT_EQ(config->dart_entrypoint, nullptr);
+      EXPECT_EQ(config->dart_entrypoint_library, nullptr);
+      EXPECT_STREQ(config->initial_route, "/");
+      EXPECT_EQ(config->dart_entrypoint_argc, 0);
+      EXPECT_EQ(config->dart_entrypoint_args, nullptr);
+      EXPECT_EQ(config->user_data, child_engine);
+      *engine_out = reinterpret_cast<EngineHandle>(2);
+      return kSuccess;
+    };
+    modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(Spawn, spawn);
 
     FlutterDesktopSpawnConfig config = {};
     config.struct_size = sizeof(FlutterDesktopSpawnConfig);
@@ -247,22 +249,21 @@ TEST_F(FlutterTizenEngineTest, SpawnPassesEntrypointArgumentsAndRoute) {
   StubPostStartCalls(child.get());
 
   const char* args[] = {"card-1", "--preview"};
-  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(
-      Spawn, ([child_engine = child.get()](
-                  auto engine, const FlutterSpawnConfig* config,
-                  FLUTTER_API_SYMBOL(FlutterEngine) * engine_out) {
-        EXPECT_STREQ(config->dart_entrypoint, "previewMain");
-        EXPECT_STREQ(config->dart_entrypoint_library,
-                     "package:test/preview.dart");
-        EXPECT_STREQ(config->initial_route, "/preview");
-        EXPECT_EQ(config->dart_entrypoint_argc, 2);
-        EXPECT_NE(config->dart_entrypoint_args, nullptr);
-        EXPECT_STREQ(config->dart_entrypoint_args[0], "card-1");
-        EXPECT_STREQ(config->dart_entrypoint_args[1], "--preview");
-        EXPECT_EQ(config->user_data, child_engine);
-        *engine_out = reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2);
-        return kSuccess;
-      }));
+  auto spawn = [child_engine = child.get()](auto engine,
+                                            const FlutterSpawnConfig* config,
+                                            auto engine_out) {
+    EXPECT_STREQ(config->dart_entrypoint, "previewMain");
+    EXPECT_STREQ(config->dart_entrypoint_library, "package:test/preview.dart");
+    EXPECT_STREQ(config->initial_route, "/preview");
+    EXPECT_EQ(config->dart_entrypoint_argc, 2);
+    EXPECT_NE(config->dart_entrypoint_args, nullptr);
+    EXPECT_STREQ(config->dart_entrypoint_args[0], "card-1");
+    EXPECT_STREQ(config->dart_entrypoint_args[1], "--preview");
+    EXPECT_EQ(config->user_data, child_engine);
+    *engine_out = reinterpret_cast<EngineHandle>(2);
+    return kSuccess;
+  };
+  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(Spawn, spawn);
 
   FlutterDesktopSpawnConfig config = {};
   config.struct_size = sizeof(FlutterDesktopSpawnConfig);
@@ -283,12 +284,12 @@ TEST_F(FlutterTizenEngineTest, SpawnRejectsInvalidConfiguration) {
   EngineModifier modifier(child.get());
 
   bool spawn_called = false;
-  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(
-      Spawn, ([&spawn_called](auto engine, const FlutterSpawnConfig* config,
-                              FLUTTER_API_SYMBOL(FlutterEngine) * engine_out) {
-        spawn_called = true;
-        return kSuccess;
-      }));
+  auto spawn = [&spawn_called](auto engine, const FlutterSpawnConfig* config,
+                               auto engine_out) {
+    spawn_called = true;
+    return kSuccess;
+  };
+  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(Spawn, spawn);
 
   FlutterDesktopSpawnConfig config = {};
   EXPECT_FALSE(child->SpawnEngine(parent.get(), config));
@@ -331,11 +332,9 @@ TEST_F(FlutterTizenEngineTest, SpawnValidatesParentAndEngineResult) {
   modifier.embedder_api().Spawn = nullptr;
   EXPECT_FALSE(child->SpawnEngine(parent.get(), config));
 
-  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(
-      Spawn, ([](auto engine, const FlutterSpawnConfig* config,
-                 FLUTTER_API_SYMBOL(FlutterEngine) * engine_out) {
-        return kInternalInconsistency;
-      }));
+  auto spawn = [](auto engine, const FlutterSpawnConfig* config,
+                  auto engine_out) { return kInternalInconsistency; };
+  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(Spawn, spawn);
   EXPECT_FALSE(child->SpawnEngine(parent.get(), config));
   EXPECT_FALSE(child->IsRunning());
 }
@@ -350,12 +349,12 @@ TEST_F(FlutterTizenEngineTest,
   EngineModifier modifier(child.get());
   StubPostStartCalls(child.get());
 
-  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(
-      Spawn, ([](auto engine, const FlutterSpawnConfig* config,
-                 FLUTTER_API_SYMBOL(FlutterEngine) * engine_out) {
-        *engine_out = reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2);
-        return kSuccess;
-      }));
+  auto spawn = [](auto engine, const FlutterSpawnConfig* config,
+                  auto engine_out) {
+    *engine_out = reinterpret_cast<EngineHandle>(2);
+    return kSuccess;
+  };
+  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(Spawn, spawn);
 
   FlutterDesktopSpawnConfig config = {};
   config.struct_size = sizeof(FlutterDesktopSpawnConfig);
