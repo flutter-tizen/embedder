@@ -230,6 +230,7 @@ bool FlutterTizenEngine::RunEngine() {
   }
 
   OnEngineStarted();
+  renderer_config_type_ = renderer_config.type;
   return true;
 }
 
@@ -304,6 +305,7 @@ bool FlutterTizenEngine::SpawnEngine(FlutterTizenEngine* parent,
     return false;
   }
 
+  renderer_config_type_ = parent->renderer_config_type_;
   OnEngineStarted();
   return true;
 }
@@ -386,6 +388,23 @@ bool FlutterTizenEngine::StopEngine() {
     return (result == kSuccess);
   }
   return false;
+}
+
+bool FlutterTizenEngine::IsViewRendererCompatible(
+    FlutterDesktopRendererType renderer_type) const {
+  if (!engine_) {
+    return true;
+  }
+
+  switch (renderer_config_type_) {
+    case kOpenGL:
+      return renderer_type == FlutterDesktopRendererType::kEGL;
+    case kVulkan:
+      return renderer_type == FlutterDesktopRendererType::kEVulkan;
+    case kSoftware:
+    default:
+      return false;
+  }
 }
 
 void FlutterTizenEngine::SetView(FlutterTizenView* view,
@@ -507,10 +526,9 @@ void FlutterTizenEngine::SetupLocales() {
   // Convert the locale list to the locale pointer list that must be provided.
   std::vector<const FlutterLocale*> flutter_locale_list;
   flutter_locale_list.reserve(flutter_locales.size());
-  std::transform(
-      flutter_locales.begin(), flutter_locales.end(),
-      std::back_inserter(flutter_locale_list),
-      [](const auto& arg) -> const auto* { return &arg; });
+  std::transform(flutter_locales.begin(), flutter_locales.end(),
+                 std::back_inserter(flutter_locale_list),
+                 [](const auto& arg) -> const auto* { return &arg; });
 
   embedder_api_.UpdateLocales(engine_, flutter_locale_list.data(),
                               flutter_locale_list.size());

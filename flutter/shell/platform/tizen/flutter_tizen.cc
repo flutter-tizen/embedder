@@ -221,6 +221,11 @@ FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindowNonOwning(
   if (!engine) {
     return nullptr;
   }
+  if (!engine->IsViewRendererCompatible(window_properties.renderer_type)) {
+    FT_LOG(Error) << "The requested view renderer is incompatible with the "
+                     "renderer configuration of the running engine.";
+    return nullptr;
+  }
   flutter::TizenGeometry geometry = {window_properties.x, window_properties.y,
                                      window_properties.width,
                                      window_properties.height};

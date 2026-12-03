@@ -183,6 +183,10 @@ TEST_F(FlutterTizenEngineTest, RunDoesExpectedInitialization) {
   EXPECT_TRUE(settings_message_sent);
   EXPECT_NE(engine_->plugin_registrar(), nullptr);
   EXPECT_EQ(engine_->texture_registrar(), nullptr);
+  EXPECT_FALSE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEGL));
+  EXPECT_FALSE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEVulkan));
 
   modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
 }
@@ -341,6 +345,7 @@ TEST_F(FlutterTizenEngineTest,
   auto parent =
       CreateEngine(FlutterDesktopUIThreadPolicy::kRunOnSeparateThread);
   SetRunning(parent.get());
+  EngineModifier(parent.get()).SetRendererConfigType(kOpenGL);
   auto child = CreateEngine(FlutterDesktopUIThreadPolicy::kRunOnSeparateThread);
   EngineModifier modifier(child.get());
   StubPostStartCalls(child.get());
@@ -356,6 +361,10 @@ TEST_F(FlutterTizenEngineTest,
   config.struct_size = sizeof(FlutterDesktopSpawnConfig);
   ASSERT_TRUE(child->SpawnEngine(parent.get(), config));
 
+  EXPECT_TRUE(
+      child->IsViewRendererCompatible(FlutterDesktopRendererType::kEGL));
+  EXPECT_FALSE(
+      child->IsViewRendererCompatible(FlutterDesktopRendererType::kEVulkan));
   EXPECT_EQ(child->texture_registrar(), nullptr);
   EXPECT_EQ(child->keyboard_channel(), nullptr);
   EXPECT_EQ(child->navigation_channel(), nullptr);
@@ -375,6 +384,34 @@ TEST_F(FlutterTizenEngineTest,
 
   EXPECT_EQ(child->view(), nullptr);
   EXPECT_TRUE(child->StopEngine());
+}
+
+TEST_F(FlutterTizenEngineTest, RunningEngineValidatesViewRendererType) {
+  EngineModifier modifier(engine_);
+
+  EXPECT_TRUE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEGL));
+  EXPECT_TRUE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEVulkan));
+
+  SetRunning(engine_);
+  modifier.SetRendererConfigType(kOpenGL);
+  EXPECT_TRUE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEGL));
+  EXPECT_FALSE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEVulkan));
+
+  modifier.SetRendererConfigType(kVulkan);
+  EXPECT_FALSE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEGL));
+  EXPECT_TRUE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEVulkan));
+
+  modifier.SetRendererConfigType(kSoftware);
+  EXPECT_FALSE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEGL));
+  EXPECT_FALSE(
+      engine_->IsViewRendererCompatible(FlutterDesktopRendererType::kEVulkan));
 }
 
 TEST_F(FlutterTizenEngineTest, SendPlatformMessageWithoutResponse) {

@@ -83,6 +83,11 @@ class FlutterTizenEngine {
   // Returns true if the engine is currently running.
   bool IsRunning() { return engine_ != nullptr; }
 
+  // Returns whether the requested view renderer is compatible with the
+  // renderer configuration used by this engine. Any renderer may be attached
+  // before startup because the configuration has not been fixed yet.
+  bool IsViewRendererCompatible(FlutterDesktopRendererType renderer_type) const;
+
   // Stops the engine.
   bool StopEngine();
 
@@ -305,6 +310,9 @@ class FlutterTizenEngine {
 
   // An interface between the Flutter rasterizer and the platform.
   std::unique_ptr<TizenRenderer> renderer_;
+
+  // The renderer configuration type used to start or spawn this engine.
+  FlutterRendererType renderer_config_type_ = kSoftware;
 
   std::mutex vsync_mutex_;
 
