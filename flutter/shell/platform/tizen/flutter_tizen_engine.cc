@@ -321,13 +321,7 @@ void FlutterTizenEngine::OnEngineStarted() {
       internal_plugin_registrar_->messenger());
 
   if (IsHeaded()) {
-    texture_registrar_ = std::make_unique<FlutterTizenTextureRegistrar>(this);
-    keyboard_channel_ = std::make_unique<KeyboardChannel>(
-        internal_plugin_registrar_->messenger(),
-        [this](const FlutterKeyEvent& event, FlutterKeyEventCallback callback,
-               void* user_data) { SendKeyEvent(event, callback, user_data); });
-    navigation_channel_ = std::make_unique<NavigationChannel>(
-        internal_plugin_registrar_->messenger());
+    InitializeHeadedResources();
   }
 
   accessibility_settings_ = std::make_unique<AccessibilitySettings>(this);
@@ -335,6 +329,29 @@ void FlutterTizenEngine::OnEngineStarted() {
   display_monitor_->UpdateDisplays();
 
   SetupLocales();
+}
+
+void FlutterTizenEngine::InitializeHeadedResources() {
+  if (!texture_registrar_) {
+    texture_registrar_ = std::make_unique<FlutterTizenTextureRegistrar>(this);
+  }
+  if (!keyboard_channel_) {
+    keyboard_channel_ = std::make_unique<KeyboardChannel>(
+        internal_plugin_registrar_->messenger(),
+        [this](const FlutterKeyEvent& event, FlutterKeyEventCallback callback,
+               void* user_data) { SendKeyEvent(event, callback, user_data); });
+  }
+  if (!navigation_channel_) {
+    navigation_channel_ = std::make_unique<NavigationChannel>(
+        internal_plugin_registrar_->messenger());
+  }
+
+  if (dynamic_cast<TizenRendererEgl*>(renderer_.get())) {
+    std::lock_guard<std::mutex> lock(vsync_mutex_);
+    if (!vsync_waiter_) {
+      vsync_waiter_ = std::make_unique<TizenVsyncWaiter>(this);
+    }
+  }
 }
 
 void FlutterTizenEngine::UpdateDisplay(
@@ -375,6 +392,10 @@ void FlutterTizenEngine::SetView(FlutterTizenView* view,
                                  FlutterDesktopRendererType renderer_type) {
   view_ = view;
   renderer_ = CreateRenderer(renderer_type);
+
+  if (IsRunning()) {
+    InitializeHeadedResources();
+  }
 }
 
 void FlutterTizenEngine::DetachView() {
@@ -486,9 +507,10 @@ void FlutterTizenEngine::SetupLocales() {
   // Convert the locale list to the locale pointer list that must be provided.
   std::vector<const FlutterLocale*> flutter_locale_list;
   flutter_locale_list.reserve(flutter_locales.size());
-  std::transform(flutter_locales.begin(), flutter_locales.end(),
-                 std::back_inserter(flutter_locale_list),
-                 [](const auto& arg) -> const auto* { return &arg; });
+  std::transform(
+      flutter_locales.begin(), flutter_locales.end(),
+      std::back_inserter(flutter_locale_list),
+      [](const auto& arg) -> const auto* { return &arg; });
 
   embedder_api_.UpdateLocales(engine_, flutter_locale_list.data(),
                               flutter_locale_list.size());

@@ -221,6 +221,10 @@ class FlutterTizenEngine {
   // Initializes Tizen channels and settings after the engine starts running.
   void OnEngineStarted();
 
+  // Initializes resources that require an attached view. This may be called
+  // either after engine startup or when a running engine receives a view.
+  void InitializeHeadedResources();
+
   // Whether the engine is running in headed or headless mode.
   bool IsHeaded() { return view_ != nullptr; }
 

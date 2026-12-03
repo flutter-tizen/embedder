@@ -5,11 +5,41 @@
 #include "flutter/shell/platform/tizen/flutter_tizen_engine.h"
 
 #include "flutter/shell/platform/embedder/test_utils/proc_table_replacement.h"
+#include "flutter/shell/platform/tizen/flutter_tizen_view.h"
 #include "flutter/shell/platform/tizen/testing/engine_modifier.h"
+#include "flutter/shell/platform/tizen/tizen_window.h"
 #include "gtest/gtest.h"
 
 namespace flutter {
 namespace testing {
+namespace {
+
+class TestTizenWindow : public TizenWindow {
+ public:
+  TestTizenWindow() : TizenWindow({}, false, true, false) {
+    input_method_context_ = std::make_unique<TizenInputMethodContext>(0);
+  }
+
+  void* GetRenderTarget() override { return nullptr; }
+  void* GetNativeHandle() override { return nullptr; }
+  uintptr_t GetWindowId() override { return 0; }
+  TizenGeometry GetGeometry() override { return {0, 0, 100, 100}; }
+  bool SetGeometry(TizenGeometry geometry) override { return true; }
+  int32_t GetDpi() override { return 160; }
+  uint32_t GetResourceId() override { return 0; }
+  void UpdateFlutterCursor(const std::string& kind) override {}
+  void Show() override {}
+  int32_t GetRotation() override { return 0; }
+  void SetPreferredOrientations(const std::vector<int>& rotations) override {}
+  void* GetRenderTargetDisplay() override { return nullptr; }
+  TizenGeometry GetScreenGeometry() override { return GetGeometry(); }
+  void BindKeys(const std::vector<std::string>& keys) override {}
+  void ActivateWindow() override {}
+  void RaiseWindow() override {}
+  void LowerWindow() override {}
+};
+
+}  // namespace
 
 class FlutterTizenEngineTest : public ::testing::Test {
  protected:
@@ -304,6 +334,47 @@ TEST_F(FlutterTizenEngineTest, SpawnValidatesParentAndEngineResult) {
       }));
   EXPECT_FALSE(child->SpawnEngine(parent.get(), config));
   EXPECT_FALSE(child->IsRunning());
+}
+
+TEST_F(FlutterTizenEngineTest,
+       SpawnInitializesHeadedResourcesWhenViewAttached) {
+  auto parent =
+      CreateEngine(FlutterDesktopUIThreadPolicy::kRunOnSeparateThread);
+  SetRunning(parent.get());
+  auto child = CreateEngine(FlutterDesktopUIThreadPolicy::kRunOnSeparateThread);
+  EngineModifier modifier(child.get());
+  StubPostStartCalls(child.get());
+
+  modifier.embedder_api().Spawn = MOCK_ENGINE_PROC(
+      Spawn, ([](auto engine, const FlutterSpawnConfig* config,
+                 FLUTTER_API_SYMBOL(FlutterEngine) * engine_out) {
+        *engine_out = reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2);
+        return kSuccess;
+      }));
+
+  FlutterDesktopSpawnConfig config = {};
+  config.struct_size = sizeof(FlutterDesktopSpawnConfig);
+  ASSERT_TRUE(child->SpawnEngine(parent.get(), config));
+
+  EXPECT_EQ(child->texture_registrar(), nullptr);
+  EXPECT_EQ(child->keyboard_channel(), nullptr);
+  EXPECT_EQ(child->navigation_channel(), nullptr);
+  EXPECT_FALSE(modifier.HasVsyncWaiter());
+
+  {
+    auto tizen_view = std::make_unique<TestTizenWindow>();
+    FlutterTizenView view(kImplicitViewId, std::move(tizen_view), child.get(),
+                          FlutterDesktopRendererType::kEGL);
+
+    EXPECT_EQ(child->view(), &view);
+    EXPECT_NE(child->texture_registrar(), nullptr);
+    EXPECT_NE(child->keyboard_channel(), nullptr);
+    EXPECT_NE(child->navigation_channel(), nullptr);
+    EXPECT_TRUE(modifier.HasVsyncWaiter());
+  }
+
+  EXPECT_EQ(child->view(), nullptr);
+  EXPECT_TRUE(child->StopEngine());
 }
 
 TEST_F(FlutterTizenEngineTest, SendPlatformMessageWithoutResponse) {

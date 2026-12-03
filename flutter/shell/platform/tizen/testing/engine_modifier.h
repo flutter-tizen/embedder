@@ -27,6 +27,8 @@ class EngineModifier {
     engine_->engine_ = engine;
   }
 
+  bool HasVsyncWaiter() const { return engine_->vsync_waiter_ != nullptr; }
+
  private:
   FlutterTizenEngine* engine_;
 };
