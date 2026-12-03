@@ -89,15 +89,15 @@ FlutterDesktopEngineRef FlutterDesktopEngineSpawn(
   if (!engine->SpawnEngine(parent_engine, config)) {
     return nullptr;
   }
+  flutter::Logger::Start();
   return HandleForEngine(engine.release());
 }
 
 void FlutterDesktopEngineShutdown(FlutterDesktopEngineRef engine_ref) {
-  flutter::Logger::Stop();
-
   flutter::FlutterTizenEngine* engine = EngineFromHandle(engine_ref);
   engine->StopEngine();
   delete engine;
+  flutter::Logger::Stop();
 }
 
 FlutterDesktopViewRef FlutterDesktopPluginRegistrarGetView(
