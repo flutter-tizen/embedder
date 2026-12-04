@@ -90,6 +90,23 @@ FlutterTizenView::~FlutterTizenView() {
   }
 }
 
+void FlutterTizenView::OnEngineStopped() {
+  // Channel destructors unregister callbacks through the engine's messenger.
+  // Release them while the engine and its dispatcher are still alive.
+  if (platform_view_channel_) {
+    platform_view_channel_->Dispose();
+  }
+  input_panel_channel_.reset();
+  input_device_channel_.reset();
+  text_input_channel_.reset();
+  mouse_cursor_channel_.reset();
+  platform_view_channel_.reset();
+  platform_channel_.reset();
+  window_channel_.reset();
+  internal_plugin_registrar_.reset();
+  engine_ = nullptr;
+}
+
 void FlutterTizenView::SetupChannels() {
   internal_plugin_registrar_ =
       std::make_unique<PluginRegistrar>(engine_->plugin_registrar());

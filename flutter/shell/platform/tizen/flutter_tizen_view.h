@@ -32,8 +32,8 @@ class FlutterTizenView : public TizenViewEventHandlerDelegate {
                    FlutterDesktopRendererType renderer_type,
                    double user_pixel_ratio = 0);
 
-  // Creates a view that does not own |engine|. The caller must destroy this
-  // view before destroying the engine.
+  // Creates a view that does not own |engine|. If the engine is stopped first,
+  // it detaches this view automatically.
   FlutterTizenView(FlutterViewId view_id,
                    std::unique_ptr<TizenViewBase> tizen_view,
                    FlutterTizenEngine* engine,
@@ -49,6 +49,9 @@ class FlutterTizenView : public TizenViewEventHandlerDelegate {
   void SetupChannels();
 
   FlutterTizenEngine* engine() { return engine_; }
+
+  // Clears the engine association when a non-owning engine is stopped first.
+  void OnEngineStopped();
 
   TizenViewBase* tizen_view() { return tizen_view_.get(); }
 

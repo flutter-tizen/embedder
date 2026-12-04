@@ -383,7 +383,10 @@ bool FlutterTizenEngine::StopEngine() {
       PostRenderThreadTask([this] { renderer_->OnEngineShutdown(); });
     }
     FlutterEngineResult result = embedder_api_.Shutdown(engine_);
-    view_ = nullptr;
+    if (view_) {
+      view_->OnEngineStopped();
+      view_ = nullptr;
+    }
     engine_ = nullptr;
     return (result == kSuccess);
   }
@@ -419,7 +422,9 @@ void FlutterTizenEngine::SetView(FlutterTizenView* view,
 
 void FlutterTizenEngine::DetachView() {
   view_ = nullptr;
-  renderer_.reset();
+  // Keep the renderer alive until StopEngine(). The engine may still have
+  // raster tasks referencing its EGL objects while a non-owning view is being
+  // destroyed.
 }
 
 void FlutterTizenEngine::AddPluginRegistrarDestructionCallback(
@@ -495,6 +500,9 @@ void FlutterTizenEngine::SendWindowMetrics(int32_t x,
                                            double inset_right,
                                            double inset_bottom,
                                            double inset_left) {
+  if (!engine_) {
+    return;
+  }
   FlutterWindowMetricsEvent event = {};
   event.struct_size = sizeof(FlutterWindowMetricsEvent);
   event.left = static_cast<size_t>(x);

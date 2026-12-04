@@ -73,7 +73,14 @@ FlutterDesktopEngineRef FlutterDesktopEngineCreate(
 }
 
 bool FlutterDesktopEngineRun(const FlutterDesktopEngineRef engine) {
-  return EngineFromHandle(engine)->RunEngine();
+  flutter::FlutterTizenEngine* tizen_engine = EngineFromHandle(engine);
+  if (!tizen_engine->RunEngine()) {
+    return false;
+  }
+  if (tizen_engine->view()) {
+    tizen_engine->view()->SendInitialGeometry();
+  }
+  return true;
 }
 
 FlutterDesktopEngineRef FlutterDesktopEngineSpawn(
@@ -86,11 +93,29 @@ FlutterDesktopEngineRef FlutterDesktopEngineSpawn(
 
   auto engine =
       std::make_unique<flutter::FlutterTizenEngine>(parent_engine->project());
-  if (!engine->SpawnEngine(parent_engine, config)) {
+  if (!FlutterDesktopEngineSpawnInto(parent, HandleForEngine(engine.get()),
+                                     config)) {
     return nullptr;
   }
-  flutter::Logger::Start();
   return HandleForEngine(engine.release());
+}
+
+bool FlutterDesktopEngineSpawnInto(FlutterDesktopEngineRef parent,
+                                   FlutterDesktopEngineRef child,
+                                   const FlutterDesktopSpawnConfig& config) {
+  flutter::FlutterTizenEngine* parent_engine = EngineFromHandle(parent);
+  flutter::FlutterTizenEngine* child_engine = EngineFromHandle(child);
+  if (parent_engine == nullptr || child_engine == nullptr) {
+    return false;
+  }
+  if (!child_engine->SpawnEngine(parent_engine, config)) {
+    return false;
+  }
+  if (child_engine->view()) {
+    child_engine->view()->SendInitialGeometry();
+  }
+  flutter::Logger::Start();
+  return true;
 }
 
 void FlutterDesktopEngineShutdown(FlutterDesktopEngineRef engine_ref) {
@@ -256,7 +281,9 @@ FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindowNonOwning(
     FT_LOG(Error) << "Failed to initialize the view renderer.";
     return nullptr;
   }
-  view->SendInitialGeometry();
+  if (engine->IsRunning()) {
+    view->SendInitialGeometry();
+  }
   return reinterpret_cast<FlutterDesktopViewRef>(view.release());
 }
 

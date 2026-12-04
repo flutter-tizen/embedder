@@ -154,6 +154,19 @@ FLUTTER_EXPORT FlutterDesktopEngineRef
 FlutterDesktopEngineSpawn(FlutterDesktopEngineRef parent,
                           const FlutterDesktopSpawnConfig& config);
 
+// Spawns a previously created, not-yet-running engine from a running parent.
+//
+// Unlike FlutterDesktopEngineSpawn, this allows a view to be attached to the
+// child before spawning, so rendering callbacks have a valid renderer during
+// engine initialization. The child must have been created with
+// FlutterDesktopEngineCreate. Ownership of the child remains with the caller.
+// On success the child is already running and must be shut down before its
+// parent. On failure the child remains unstarted and owned by the caller.
+FLUTTER_EXPORT bool FlutterDesktopEngineSpawnInto(
+    FlutterDesktopEngineRef parent,
+    FlutterDesktopEngineRef child,
+    const FlutterDesktopSpawnConfig& config);
+
 // Shuts down the given engine instance.
 //
 // |engine| is no longer valid after this call.
