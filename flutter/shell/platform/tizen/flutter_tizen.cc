@@ -73,15 +73,56 @@ FlutterDesktopEngineRef FlutterDesktopEngineCreate(
 }
 
 bool FlutterDesktopEngineRun(const FlutterDesktopEngineRef engine) {
-  return EngineFromHandle(engine)->RunEngine();
+  flutter::FlutterTizenEngine* tizen_engine = EngineFromHandle(engine);
+  if (!tizen_engine->RunEngine()) {
+    return false;
+  }
+  if (tizen_engine->view()) {
+    tizen_engine->view()->SendInitialGeometry();
+  }
+  return true;
+}
+
+FlutterDesktopEngineRef FlutterDesktopEngineSpawn(
+    FlutterDesktopEngineRef parent,
+    const FlutterDesktopSpawnConfig& config) {
+  flutter::FlutterTizenEngine* parent_engine = EngineFromHandle(parent);
+  if (parent_engine == nullptr) {
+    return nullptr;
+  }
+
+  auto engine =
+      std::make_unique<flutter::FlutterTizenEngine>(parent_engine->project());
+  if (!FlutterDesktopEngineSpawnInto(parent, HandleForEngine(engine.get()),
+                                     config)) {
+    return nullptr;
+  }
+  return HandleForEngine(engine.release());
+}
+
+bool FlutterDesktopEngineSpawnInto(FlutterDesktopEngineRef parent,
+                                   FlutterDesktopEngineRef child,
+                                   const FlutterDesktopSpawnConfig& config) {
+  flutter::FlutterTizenEngine* parent_engine = EngineFromHandle(parent);
+  flutter::FlutterTizenEngine* child_engine = EngineFromHandle(child);
+  if (parent_engine == nullptr || child_engine == nullptr) {
+    return false;
+  }
+  if (!child_engine->SpawnEngine(parent_engine, config)) {
+    return false;
+  }
+  if (child_engine->view()) {
+    child_engine->view()->SendInitialGeometry();
+  }
+  flutter::Logger::Start();
+  return true;
 }
 
 void FlutterDesktopEngineShutdown(FlutterDesktopEngineRef engine_ref) {
-  flutter::Logger::Stop();
-
   flutter::FlutterTizenEngine* engine = EngineFromHandle(engine_ref);
   engine->StopEngine();
   delete engine;
+  flutter::Logger::Stop();
 }
 
 FlutterDesktopViewRef FlutterDesktopPluginRegistrarGetView(
@@ -196,6 +237,54 @@ void FlutterDesktopEngineNotifyAppIsPaused(FlutterDesktopEngineRef engine) {
 
 void FlutterDesktopEngineNotifyAppIsDetached(FlutterDesktopEngineRef engine) {
   EngineFromHandle(engine)->lifecycle_channel()->AppIsDetached();
+}
+
+FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindowNonOwning(
+    const FlutterDesktopWindowProperties& window_properties,
+    FlutterDesktopEngineRef ref) {
+  flutter::FlutterTizenEngine* engine = EngineFromHandle(ref);
+  if (!engine) {
+    return nullptr;
+  }
+  if (engine->view()) {
+    FT_LOG(Error) << "The engine already has an attached view.";
+    return nullptr;
+  }
+  if (!engine->IsViewRendererCompatible(window_properties.renderer_type)) {
+    FT_LOG(Error) << "The requested view renderer is incompatible with the "
+                     "renderer configuration of the running engine.";
+    return nullptr;
+  }
+  flutter::TizenGeometry geometry = {window_properties.x, window_properties.y,
+                                     window_properties.width,
+                                     window_properties.height};
+  std::unique_ptr<flutter::TizenWindow> window;
+
+#ifdef USE_TCORE_WL
+  window = std::make_unique<flutter::TizenWindowTcoreWl>(
+      geometry, window_properties.transparent, window_properties.focusable,
+      window_properties.top_level, window_properties.pointing_device_support,
+      window_properties.floating_menu_support, window_properties.window_handle,
+      window_properties.renderer_type == kEVulkan);
+#else
+  window = std::make_unique<flutter::TizenWindowEcoreWl2>(
+      geometry, window_properties.transparent, window_properties.focusable,
+      window_properties.top_level, window_properties.pointing_device_support,
+      window_properties.floating_menu_support, window_properties.window_handle,
+      window_properties.renderer_type == kEVulkan);
+#endif
+
+  auto view = std::make_unique<flutter::FlutterTizenView>(
+      flutter::kImplicitViewId, std::move(window), engine,
+      window_properties.renderer_type, window_properties.user_pixel_ratio);
+  if (!engine->renderer() || !engine->renderer()->IsValid()) {
+    FT_LOG(Error) << "Failed to initialize the view renderer.";
+    return nullptr;
+  }
+  if (engine->IsRunning()) {
+    view->SendInitialGeometry();
+  }
+  return reinterpret_cast<FlutterDesktopViewRef>(view.release());
 }
 
 void FlutterDesktopViewDestroy(FlutterDesktopViewRef view_ref) {

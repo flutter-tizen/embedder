@@ -27,6 +27,12 @@ class EngineModifier {
     engine_->engine_ = engine;
   }
 
+  bool HasVsyncWaiter() const { return engine_->vsync_waiter_ != nullptr; }
+
+  void SetRendererConfigType(FlutterRendererType renderer_type) {
+    engine_->renderer_config_type_ = renderer_type;
+  }
+
  private:
   FlutterTizenEngine* engine_;
 };
