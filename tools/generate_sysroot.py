@@ -25,6 +25,7 @@ base_packages = [
 ]
 
 unified_packages = [
+  'appcore-agent',
   'atk-devel',
   'at-spi2-atk-devel',
   'capi-appfw-application',
@@ -35,6 +36,7 @@ unified_packages = [
   'capi-appfw-app-control-devel',
   'capi-appfw-preference',
   'capi-appfw-preference-devel',
+  'capi-appfw-service-application-devel',
   'capi-base-common',
   'capi-base-common-devel',
   'capi-base-utils',

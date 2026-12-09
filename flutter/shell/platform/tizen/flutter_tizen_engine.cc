@@ -5,10 +5,13 @@
 
 #include "flutter_tizen_engine.h"
 
+#include <service_app.h>
+
 #include <algorithm>
 #include <string>
 #include <vector>
 
+#include "flutter/shell/platform/common/json_method_codec.h"
 #include "flutter/shell/platform/tizen/accessibility_bridge_tizen.h"
 #include "flutter/shell/platform/tizen/flutter_platform_node_delegate_tizen.h"
 #include "flutter/shell/platform/tizen/flutter_tizen_display_monitor.h"
@@ -248,6 +251,21 @@ bool FlutterTizenEngine::RunEngine() {
                void* user_data) { SendKeyEvent(event, callback, user_data); });
     navigation_channel_ = std::make_unique<NavigationChannel>(
         internal_plugin_registrar_->messenger());
+  } else {
+    headless_platform_channel_ =
+        std::make_unique<MethodChannel<rapidjson::Document>>(
+            internal_plugin_registrar_->messenger(), "flutter/platform",
+            &JsonMethodCodec::GetInstance());
+    headless_platform_channel_->SetMethodCallHandler(
+        [](const MethodCall<rapidjson::Document>& call,
+           std::unique_ptr<MethodResult<rapidjson::Document>> result) {
+          if (call.method_name() == "SystemNavigator.pop") {
+            result->Success();
+            service_app_exit();
+          } else {
+            result->NotImplemented();
+          }
+        });
   }
 
   accessibility_settings_ = std::make_unique<AccessibilitySettings>(this);

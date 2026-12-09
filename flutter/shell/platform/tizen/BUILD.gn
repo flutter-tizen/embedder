@@ -11,6 +11,7 @@ _public_headers = [
 
 config("flutter_tizen_config") {
   include_dirs = [
+    "${sysroot_path}/usr/include/appcore-agent",
     "${sysroot_path}/usr/include/appfw",
     "${sysroot_path}/usr/include/base",
     "${sysroot_path}/usr/include/dlog",
@@ -123,6 +124,7 @@ template("embedder") {
     lib_dirs = [ "//engine/${target_cpu}" ]
 
     libs = [
+      "appcore-agent",
       "base-utils-i18n",
       "capi-appfw-application",
       "capi-appfw-app-common",

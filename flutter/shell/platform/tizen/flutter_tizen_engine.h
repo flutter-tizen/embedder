@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "flutter/shell/platform/common/accessibility_bridge.h"
+#include "flutter/shell/platform/common/client_wrapper/include/flutter/method_channel.h"
 #include "flutter/shell/platform/common/client_wrapper/include/flutter/plugin_registrar.h"
 #include "flutter/shell/platform/common/incoming_message_dispatcher.h"
 #include "flutter/shell/platform/embedder/embedder.h"
@@ -28,6 +29,7 @@
 #include "flutter/shell/platform/tizen/tizen_event_loop.h"
 #include "flutter/shell/platform/tizen/tizen_renderer.h"
 #include "flutter/shell/platform/tizen/tizen_vsync_waiter.h"
+#include "rapidjson/document.h"
 
 // State associated with the plugin registrar.
 struct FlutterDesktopPluginRegistrar {
@@ -280,6 +282,12 @@ class FlutterTizenEngine {
 
   // A plugin that implements the Flutter settings channel.
   std::unique_ptr<SettingsChannel> settings_channel_;
+
+  // Handles SystemNavigator.pop on the Flutter platform channel when the
+  // engine runs without a view (a service app). A headed engine leaves this
+  // channel to the view's PlatformChannel.
+  std::unique_ptr<MethodChannel<rapidjson::Document>>
+      headless_platform_channel_;
 
   // The event loop for the main thread that allows for delayed task execution.
   std::unique_ptr<TizenEventLoop> event_loop_;
