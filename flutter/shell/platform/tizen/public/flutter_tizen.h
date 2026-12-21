@@ -146,26 +146,17 @@ FLUTTER_EXPORT bool FlutterDesktopEngineRun(
 // running: FlutterDesktopEngineRun must not be called on it. Shut it down with
 // FlutterDesktopEngineShutdown before shutting down the parent.
 //
-// This function does not create a window or a view. All calls for a given
-// parent must be made on the thread that ran that parent.
+// This function does not create a window, a view, or a view-dependent
+// rendering surface. The engine can remain headless, or a view can be attached
+// later with FlutterDesktopViewCreateFromNewWindowNonOwning. Once the renderer
+// is ready, the initial window geometry notification completes rendering
+// surface initialization. All calls for a given parent must be made on the
+// thread that ran that parent.
 //
 // Returns null on failure.
 FLUTTER_EXPORT FlutterDesktopEngineRef
 FlutterDesktopEngineSpawn(FlutterDesktopEngineRef parent,
                           const FlutterDesktopSpawnConfig& config);
-
-// Spawns a previously created, not-yet-running engine from a running parent.
-//
-// Unlike FlutterDesktopEngineSpawn, this allows a view to be attached to the
-// child before spawning, so rendering callbacks have a valid renderer during
-// engine initialization. The child must have been created with
-// FlutterDesktopEngineCreate. Ownership of the child remains with the caller.
-// On success the child is already running and must be shut down before its
-// parent. On failure the child remains unstarted and owned by the caller.
-FLUTTER_EXPORT bool FlutterDesktopEngineSpawnInto(
-    FlutterDesktopEngineRef parent,
-    FlutterDesktopEngineRef child,
-    const FlutterDesktopSpawnConfig& config);
 
 // Shuts down the given engine instance.
 //

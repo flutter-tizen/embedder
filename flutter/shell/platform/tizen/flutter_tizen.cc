@@ -93,29 +93,11 @@ FlutterDesktopEngineRef FlutterDesktopEngineSpawn(
 
   auto engine =
       std::make_unique<flutter::FlutterTizenEngine>(parent_engine->project());
-  if (!FlutterDesktopEngineSpawnInto(parent, HandleForEngine(engine.get()),
-                                     config)) {
+  if (!engine->SpawnEngine(parent_engine, config)) {
     return nullptr;
   }
-  return HandleForEngine(engine.release());
-}
-
-bool FlutterDesktopEngineSpawnInto(FlutterDesktopEngineRef parent,
-                                   FlutterDesktopEngineRef child,
-                                   const FlutterDesktopSpawnConfig& config) {
-  flutter::FlutterTizenEngine* parent_engine = EngineFromHandle(parent);
-  flutter::FlutterTizenEngine* child_engine = EngineFromHandle(child);
-  if (parent_engine == nullptr || child_engine == nullptr) {
-    return false;
-  }
-  if (!child_engine->SpawnEngine(parent_engine, config)) {
-    return false;
-  }
-  if (child_engine->view()) {
-    child_engine->view()->SendInitialGeometry();
-  }
   flutter::Logger::Start();
-  return true;
+  return HandleForEngine(engine.release());
 }
 
 void FlutterDesktopEngineShutdown(FlutterDesktopEngineRef engine_ref) {
