@@ -95,9 +95,6 @@ class FlutterTizenEngine {
   void SetView(FlutterTizenView* view,
                FlutterDesktopRendererType renderer_type);
 
-  // Detaches the current view without stopping the engine.
-  void DetachView();
-
   // The view displaying this engine's content, if any. This will be null for
   // headless engines.
   FlutterTizenView* view() { return view_; }

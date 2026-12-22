@@ -82,11 +82,9 @@ FlutterTizenView::~FlutterTizenView() {
     if (platform_view_channel_) {
       platform_view_channel_->Dispose();
     }
-    if (owned_engine_) {
-      engine_->StopEngine();
-    } else {
-      engine_->DetachView();
-    }
+    // Stop rendering before destroying the native window. A non-owning view
+    // does not delete the engine handle, but it still stops the engine.
+    engine_->StopEngine();
   }
 }
 

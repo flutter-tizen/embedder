@@ -388,6 +388,9 @@ bool FlutterTizenEngine::StopEngine() {
       view_ = nullptr;
     }
     engine_ = nullptr;
+    // The shell has completed raster and I/O teardown. Destroy the renderer
+    // while the native window is still alive, including for non-owning views.
+    renderer_.reset();
     return (result == kSuccess);
   }
   return false;
@@ -418,13 +421,6 @@ void FlutterTizenEngine::SetView(FlutterTizenView* view,
   if (IsRunning()) {
     InitializeHeadedResources();
   }
-}
-
-void FlutterTizenEngine::DetachView() {
-  view_ = nullptr;
-  // Keep the renderer alive until StopEngine(). The engine may still have
-  // raster tasks referencing its EGL objects while a non-owning view is being
-  // destroyed.
 }
 
 void FlutterTizenEngine::AddPluginRegistrarDestructionCallback(

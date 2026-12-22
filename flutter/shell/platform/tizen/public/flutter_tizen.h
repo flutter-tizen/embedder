@@ -215,9 +215,11 @@ FLUTTER_EXPORT FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindow(
 
 // Creates a Flutter view without taking ownership of |engine|.
 //
-// This is intended for engines managed by an engine group. The caller must
-// destroy the view before shutting down or destroying the engine. Destroying
-// this view detaches its renderer but leaves the engine running.
+// This is intended for engines managed by an engine group. Destroying the
+// view stops the associated engine and destroys its rendering resources, but
+// does not release the engine handle. The caller must destroy the view on the
+// engine's platform thread and later call FlutterDesktopEngineShutdown() to
+// release the handle.
 FLUTTER_EXPORT FlutterDesktopViewRef
 FlutterDesktopViewCreateFromNewWindowNonOwning(
     const FlutterDesktopWindowProperties& window_properties,
@@ -225,7 +227,8 @@ FlutterDesktopViewCreateFromNewWindowNonOwning(
 
 // Destroys the view.
 //
-// The engine owned by the view will also be shut down implicitly.
+// The associated engine will also be shut down implicitly. Destroying a
+// non-owning view does not release the engine handle.
 // @warning This API is a work-in-progress and may change.
 FLUTTER_EXPORT void FlutterDesktopViewDestroy(FlutterDesktopViewRef view);
 

@@ -109,7 +109,7 @@ TEST(FlutterTizenViewTest, SendsAndRequestsViewFocus) {
   }
 }
 
-TEST(FlutterTizenViewTest, NonOwningViewDetachesWithoutStoppingEngine) {
+TEST(FlutterTizenViewTest, NonOwningViewStopsEngineWhenDestroyed) {
   FlutterDesktopEngineProperties properties = {};
   properties.assets_path = "/foo/flutter_assets";
   properties.icu_data_path = "/foo/icudtl.dat";
@@ -133,8 +133,12 @@ TEST(FlutterTizenViewTest, NonOwningViewDetachesWithoutStoppingEngine) {
     EXPECT_EQ(engine->view(), &view);
   }
 
-  EXPECT_EQ(shutdown_count, 0);
+  EXPECT_EQ(shutdown_count, 1);
+  EXPECT_FALSE(engine->IsRunning());
   EXPECT_EQ(engine->view(), nullptr);
+  EXPECT_EQ(engine->renderer(), nullptr);
+
+  // Releasing the still-owned engine handle must not shut it down again.
   engine.reset();
   EXPECT_EQ(shutdown_count, 1);
 }
