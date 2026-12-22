@@ -408,7 +408,8 @@ TEST_F(FlutterTizenEngineTest,
   }
 
   EXPECT_EQ(child->view(), nullptr);
-  EXPECT_TRUE(child->StopEngine());
+  EXPECT_FALSE(child->IsRunning());
+  EXPECT_EQ(child->renderer(), nullptr);
 }
 
 TEST_F(FlutterTizenEngineTest, RunningEngineValidatesViewRendererType) {
