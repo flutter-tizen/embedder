@@ -122,8 +122,10 @@ void* Logger::Forward(void* arg) {
 }
 
 void Logger::Start() {
-  if (is_running_) {
-    FT_LOG(Info) << "The threads have already started.";
+  std::lock_guard<std::mutex> lock(mutex_);
+
+  if (reference_count_ > 0) {
+    ++reference_count_;
     return;
   }
   if (pipe(stdout_pipe_) < 0 || pipe(stderr_pipe_) < 0 ||
@@ -132,6 +134,7 @@ void Logger::Start() {
     return;
   }
   is_running_ = true;
+  reference_count_ = 1;
 
   if (dup2(stdout_pipe_[1], 1) < 0 || dup2(stderr_pipe_[1], 2) < 0) {
     FT_LOG(Error) << "Failed to duplicate file descriptors.";
@@ -151,7 +154,13 @@ void Logger::Start() {
 }
 
 void Logger::Stop() {
-  if (!is_running_) {
+  std::lock_guard<std::mutex> lock(mutex_);
+
+  if (reference_count_ == 0) {
+    return;
+  }
+  --reference_count_;
+  if (reference_count_ > 0 || !is_running_) {
     return;
   }
   is_running_ = false;

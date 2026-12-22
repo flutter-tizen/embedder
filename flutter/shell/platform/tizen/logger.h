@@ -8,7 +8,9 @@
 #include <pthread.h>
 
 #include <cassert>
+#include <cstddef>
 #include <cstring>
+#include <mutex>
 #include <sstream>
 #include <string>
 
@@ -39,6 +41,8 @@ class Logger {
   static void* Forward(void* arg);
 
   static inline bool is_running_ = false;
+  static inline size_t reference_count_ = 0;
+  static inline std::mutex mutex_;
   static inline int stdout_pipe_[2];
   static inline int stderr_pipe_[2];
   static inline int logging_pipe_[2];

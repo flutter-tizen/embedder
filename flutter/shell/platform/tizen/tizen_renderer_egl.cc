@@ -137,7 +137,9 @@ void TizenRendererEgl::DestroySurface() {
       egl_resource_context_ = EGL_NO_CONTEXT;
     }
 
-    eglTerminate(egl_display_);
+    // Multiple engines may share this process-wide EGLDisplay. Terminating it
+    // when one engine is destroyed would invalidate every other engine's EGL
+    // objects. The display is released by EGL on process exit.
     egl_display_ = EGL_NO_DISPLAY;
   }
 }
