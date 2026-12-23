@@ -269,6 +269,12 @@ void FlutterTizenEngine::UpdateDisplay(
 }
 
 bool FlutterTizenEngine::StopEngine() {
+  if (view_ && view_->tizen_view()) {
+    if (auto window =
+            FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock()) {
+      window->DetachView(view_->tizen_view());
+    }
+  }
   if (engine_) {
     for (const auto& [callback, registrar] :
          plugin_registrar_destruction_callbacks_) {
@@ -297,6 +303,7 @@ void FlutterTizenEngine::SetView(FlutterTizenView* view,
                                  FlutterDesktopRendererType renderer_type) {
   view_ = view;
   renderer_ = CreateRenderer(renderer_type);
+  UpdateAccessibilityWindow();
 }
 
 void FlutterTizenEngine::AddPluginRegistrarDestructionCallback(
@@ -510,8 +517,30 @@ void FlutterTizenEngine::SetSemanticsEnabled(bool enabled) {
 
   FlutterPlatformAppDelegateTizen::GetInstance().SetAccessibilityStatus(
       enabled);
+  if (enabled) {
+    UpdateAccessibilityWindow();
+  }
 
   embedder_api_.UpdateSemanticsEnabled(engine_, enabled);
+}
+
+void FlutterTizenEngine::UpdateAccessibilityWindow(bool allow_rebind) {
+  if (!accessibility_bridge_ || !view_ || !view_->tizen_view()) {
+    return;
+  }
+  std::shared_ptr<FlutterPlatformWindowDelegateTizen> window =
+      FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock();
+  if (!window) {
+    return;
+  }
+  TizenViewBase* tizen_view = view_->tizen_view();
+  if (!allow_rebind && window->view() && window->view() != tizen_view) {
+    return;
+  }
+  TizenGeometry geometry = tizen_view->GetGeometry();
+  window->SetGeometry(geometry.left, geometry.top, geometry.width,
+                      geometry.height);
+  window->SetView(tizen_view);
 }
 
 void FlutterTizenEngine::OnUpdateSemantics(
@@ -538,9 +567,10 @@ void FlutterTizenEngine::OnUpdateSemantics(
       accessibility_bridge_->GetFlutterPlatformNodeDelegateFromID(0);
   std::shared_ptr<FlutterPlatformWindowDelegateTizen> window =
       FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock();
-  TizenGeometry geometry = view_->tizen_view()->GetGeometry();
-  window->SetGeometry(geometry.left, geometry.top, geometry.width,
-                      geometry.height);
+  if (!window) {
+    return;
+  }
+  UpdateAccessibilityWindow(true);
   window->SetRootNode(root);
 }
 

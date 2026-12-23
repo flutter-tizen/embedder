@@ -222,6 +222,9 @@ class FlutterTizenEngine {
   // Called when semantics nodes updates are received from the engine.
   void OnUpdateSemantics(const FlutterSemanticsUpdate2* update);
 
+  // Synchronizes the accessibility window delegate with the current view.
+  void UpdateAccessibilityWindow(bool allow_rebind = false);
+
   // The Flutter engine instance.
   FLUTTER_API_SYMBOL(FlutterEngine) engine_ = nullptr;
 
