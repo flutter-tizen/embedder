@@ -4475,6 +4475,10 @@ const gchar* AXPlatformNodeAuraLinux::GetDefaultActionName() {
 AtkAttributeSet* AXPlatformNodeAuraLinux::GetAtkAttributes() {
   AtkAttributeSet* attribute_list = nullptr;
   ComputeAttributes(&attribute_list);
+  std::string res_id;
+  if (GetData().GetHtmlAttribute("resID", &res_id)) {
+    AddAttributeToList("resID", res_id.c_str(), &attribute_list);
+  }
   return attribute_list;
 }
 

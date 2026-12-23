@@ -6,8 +6,12 @@
 
 #include <app_common.h>
 
+#include <algorithm>
+#include <string>
+
 #include "flutter/shell/platform/common/accessibility_bridge.h"
 #include "flutter/shell/platform/tizen/logger.h"
+#include "flutter/shell/platform/tizen/tizen_view_base.h"
 #include "flutter/third_party/accessibility/ax/platform/ax_platform_node_auralinux.h"
 
 namespace flutter {
@@ -182,6 +186,34 @@ void FlutterPlatformWindowDelegateTizen::SetGeometry(int32_t x,
   geometry_ = gfx::Rect(x, y, width, height);
 }
 
+void FlutterPlatformWindowDelegateTizen::SetView(TizenViewBase* view) {
+  if (view_ == view) {
+    if (resource_id_ == 0 && view_) {
+      UpdateResourceIdAttribute(view_->GetResourceId());
+    }
+    return;
+  }
+  view_ = view;
+  UpdateResourceIdAttribute(view_ ? view_->GetResourceId() : 0);
+}
+
+void FlutterPlatformWindowDelegateTizen::SetResourceId(uint32_t resource_id) {
+  UpdateResourceIdAttribute(resource_id);
+}
+
+void FlutterPlatformWindowDelegateTizen::UpdateResourceIdAttribute(
+    uint32_t resource_id) const {
+  resource_id_ = resource_id;
+  auto& attrs = data_.html_attributes;
+  attrs.erase(
+      std::remove_if(attrs.begin(), attrs.end(),
+                     [](const auto& pair) { return pair.first == "resID"; }),
+      attrs.end());
+  if (resource_id_ > 0) {
+    attrs.emplace_back("resID", std::to_string(resource_id_));
+  }
+}
+
 void FlutterPlatformWindowDelegateTizen::SetRootNode(
     std::weak_ptr<FlutterPlatformNodeDelegate> node) {
   root_ = node;
@@ -191,6 +223,9 @@ void FlutterPlatformWindowDelegateTizen::SetRootNode(
 }
 
 const ui::AXNodeData& FlutterPlatformWindowDelegateTizen::GetData() const {
+  if (resource_id_ == 0 && view_) {
+    UpdateResourceIdAttribute(view_->GetResourceId());
+  }
   return data_;
 }
 

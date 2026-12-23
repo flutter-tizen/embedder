@@ -9,6 +9,8 @@
 
 namespace flutter {
 
+class TizenViewBase;
+
 // The Tizen implementation of FlutterPlatformNodeDelegate.
 class FlutterPlatformNodeDelegateTizen : public FlutterPlatformNodeDelegate {
  public:
@@ -50,6 +52,8 @@ class FlutterPlatformWindowDelegateTizen
   virtual ~FlutterPlatformWindowDelegateTizen();
 
   void SetGeometry(int32_t x, int32_t y, int32_t width, int32_t height);
+  void SetView(TizenViewBase* view);
+  void SetResourceId(uint32_t resource_id);
   void SetRootNode(std::weak_ptr<FlutterPlatformNodeDelegate> node);
 
   // |ui::AXPlatformNodeDelegateBase|
@@ -79,11 +83,15 @@ class FlutterPlatformWindowDelegateTizen
       int screen_physical_pixel_y) const override;
 
  private:
+  void UpdateResourceIdAttribute(uint32_t resource_id) const;
+
   gfx::Rect geometry_;
   bool activated_;
+  TizenViewBase* view_ = nullptr;
+  mutable uint32_t resource_id_ = 0;
   std::weak_ptr<FlutterPlatformNodeDelegate> root_;
   ui::AXPlatformNode* platform_node_;
-  ui::AXNodeData data_;
+  mutable ui::AXNodeData data_;
 };
 
 class FlutterPlatformAppDelegateTizen : public ui::AXPlatformNodeDelegateBase {

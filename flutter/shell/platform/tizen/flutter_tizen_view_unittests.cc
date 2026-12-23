@@ -4,9 +4,14 @@
 
 #include "flutter/shell/platform/tizen/flutter_tizen_view.h"
 
+#include <atk/atk.h>
+
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 #include "flutter/shell/platform/embedder/test_utils/proc_table_replacement.h"
+#include "flutter/shell/platform/tizen/flutter_platform_node_delegate_tizen.h"
 #include "flutter/shell/platform/tizen/testing/engine_modifier.h"
 #include "flutter/shell/platform/tizen/tizen_window.h"
 #include "gtest/gtest.h"
@@ -27,7 +32,7 @@ class TestTizenView : public TizenWindow {
   TizenGeometry GetGeometry() override { return {0, 0, 100, 100}; }
   bool SetGeometry(TizenGeometry geometry) override { return true; }
   int32_t GetDpi() override { return 160; }
-  uint32_t GetResourceId() override { return 0; }
+  uint32_t GetResourceId() override { return resource_id; }
   void UpdateFlutterCursor(const std::string& kind) override {}
   void Show() override {}
   int32_t GetRotation() override { return 0; }
@@ -42,6 +47,7 @@ class TestTizenView : public TizenWindow {
   void SetFocusable(bool focusable) { focusable_ = focusable; }
 
   bool activated = false;
+  uint32_t resource_id = 0;
 };
 
 TEST(FlutterTizenViewTest, SendsAndRequestsViewFocus) {
@@ -107,6 +113,80 @@ TEST(FlutterTizenViewTest, SendsAndRequestsViewFocus) {
     view.OnFocusChangeRequest(request);
     EXPECT_FALSE(tizen_view_ptr->activated);
   }
+}
+
+std::string FindAtkAttribute(AtkAttributeSet* attributes, const char* name) {
+  std::string result;
+  for (GSList* item = attributes; item != nullptr; item = item->next) {
+    auto* attr = static_cast<AtkAttribute*>(item->data);
+    if (attr && attr->name && attr->value &&
+        std::string(attr->name) == std::string(name)) {
+      result = attr->value;
+      break;
+    }
+  }
+  if (attributes) {
+    atk_attribute_set_free(attributes);
+  }
+  return result;
+}
+
+TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
+  setenv("NO_AT_BRIDGE", "1", 0);
+
+  FlutterDesktopEngineProperties properties = {};
+  properties.assets_path = "/foo/flutter_assets";
+  properties.icu_data_path = "/foo/icudtl.dat";
+  properties.aot_library_path = "/foo/libapp.so";
+
+  FlutterProjectBundle project(properties);
+  auto engine = std::make_unique<FlutterTizenEngine>(project);
+  FlutterTizenEngine* engine_ptr = engine.get();
+
+  EngineModifier modifier(engine_ptr);
+  modifier.SetEngine(reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(1));
+  modifier.embedder_api().UpdateSemanticsEnabled =
+      MOCK_ENGINE_PROC(UpdateSemanticsEnabled,
+                       ([](auto engine, bool enabled) { return kSuccess; }));
+  modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
+
+  auto tizen_view = std::make_unique<TestTizenView>();
+  TestTizenView* tizen_view_ptr = tizen_view.get();
+
+  {
+    FlutterTizenView view(kImplicitViewId, std::move(tizen_view),
+                          std::move(engine), kEVulkan);
+
+    engine_ptr->SetSemanticsEnabled(true);
+    auto window =
+        FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock();
+    ASSERT_NE(window, nullptr);
+    AtkObject* window_atk = ATK_OBJECT(window->GetNativeViewAccessible());
+    ASSERT_NE(window_atk, nullptr);
+
+    // Before the Wayland surface assigns a non-zero resource ID, "resID" is
+    // omitted.
+    EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
+              "");
+
+    // Once the native window resource ID becomes available, querying ATK
+    // attributes lazily resolves and exposes "resID" for screen-reader window
+    // matching.
+    tizen_view_ptr->resource_id = 7;
+    EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
+              "7");
+  }
+
+  // After FlutterTizenView teardown, the window delegate detaches its view
+  // pointer cleanly.
+  auto window =
+      FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock();
+  ASSERT_NE(window, nullptr);
+  AtkObject* window_atk = ATK_OBJECT(window->GetNativeViewAccessible());
+  EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
+            "");
+
+  FlutterPlatformAppDelegateTizen::GetInstance().SetAccessibilityStatus(false);
 }
 
 }  // namespace
