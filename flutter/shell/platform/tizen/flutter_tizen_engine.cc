@@ -524,13 +524,19 @@ void FlutterTizenEngine::SetSemanticsEnabled(bool enabled) {
   embedder_api_.UpdateSemanticsEnabled(engine_, enabled);
 }
 
-void FlutterTizenEngine::UpdateAccessibilityWindow() {
+void FlutterTizenEngine::UpdateAccessibilityWindow(bool allow_rebind) {
+  if (!accessibility_bridge_ || !view_ || !view_->tizen_view()) {
+    return;
+  }
   std::shared_ptr<FlutterPlatformWindowDelegateTizen> window =
       FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock();
-  if (!window || !view_ || !view_->tizen_view()) {
+  if (!window) {
     return;
   }
   TizenViewBase* tizen_view = view_->tizen_view();
+  if (!allow_rebind && window->view() && window->view() != tizen_view) {
+    return;
+  }
   TizenGeometry geometry = tizen_view->GetGeometry();
   window->SetGeometry(geometry.left, geometry.top, geometry.width,
                       geometry.height);
@@ -564,7 +570,7 @@ void FlutterTizenEngine::OnUpdateSemantics(
   if (!window) {
     return;
   }
-  UpdateAccessibilityWindow();
+  UpdateAccessibilityWindow(true);
   window->SetRootNode(root);
 }
 

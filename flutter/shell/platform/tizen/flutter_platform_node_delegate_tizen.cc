@@ -194,6 +194,9 @@ void FlutterPlatformWindowDelegateTizen::SetView(TizenViewBase* view) {
     return;
   }
   view_ = view;
+  if (!view_) {
+    geometry_ = gfx::Rect();
+  }
   UpdateResourceIdAttribute(view_ ? view_->GetResourceId() : 0);
 }
 

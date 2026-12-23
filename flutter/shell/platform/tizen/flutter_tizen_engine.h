@@ -223,7 +223,7 @@ class FlutterTizenEngine {
   void OnUpdateSemantics(const FlutterSemanticsUpdate2* update);
 
   // Synchronizes the accessibility window delegate with the current view.
-  void UpdateAccessibilityWindow();
+  void UpdateAccessibilityWindow(bool allow_rebind = false);
 
   // The Flutter engine instance.
   FLUTTER_API_SYMBOL(FlutterEngine) engine_ = nullptr;

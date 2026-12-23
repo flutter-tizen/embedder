@@ -29,8 +29,11 @@ class TestTizenView : public TizenWindow {
   void* GetRenderTarget() override { return nullptr; }
   void* GetNativeHandle() override { return nullptr; }
   uintptr_t GetWindowId() override { return 0; }
-  TizenGeometry GetGeometry() override { return {0, 0, 100, 100}; }
-  bool SetGeometry(TizenGeometry geometry) override { return true; }
+  TizenGeometry GetGeometry() override { return geometry; }
+  bool SetGeometry(TizenGeometry new_geometry) override {
+    geometry = new_geometry;
+    return true;
+  }
   int32_t GetDpi() override { return 160; }
   uint32_t GetResourceId() override { return resource_id; }
   void UpdateFlutterCursor(const std::string& kind) override {}
@@ -48,6 +51,7 @@ class TestTizenView : public TizenWindow {
 
   bool activated = false;
   uint32_t resource_id = 0;
+  TizenGeometry geometry = {0, 0, 100, 100};
 };
 
 TEST(FlutterTizenViewTest, SendsAndRequestsViewFocus) {
@@ -140,17 +144,6 @@ TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
   properties.aot_library_path = "/foo/libapp.so";
 
   FlutterProjectBundle project(properties);
-  auto other_engine = std::make_unique<FlutterTizenEngine>(project);
-  EngineModifier other_modifier(other_engine.get());
-  other_modifier.SetEngine(
-      reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2));
-  other_modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
-  auto other_tizen_view = std::make_unique<TestTizenView>();
-  other_tizen_view->resource_id = 99;
-  auto other_view = std::make_unique<FlutterTizenView>(
-      kImplicitViewId, std::move(other_tizen_view), std::move(other_engine),
-      kEVulkan);
-
   auto engine = std::make_unique<FlutterTizenEngine>(project);
   FlutterTizenEngine* engine_ptr = engine.get();
 
@@ -162,6 +155,7 @@ TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
   modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
 
   auto tizen_view = std::make_unique<TestTizenView>();
+  tizen_view->geometry = {10, 20, 1280, 720};
   TestTizenView* tizen_view_ptr = tizen_view.get();
 
   {
@@ -179,12 +173,38 @@ TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
     // omitted.
     EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
               "");
+    EXPECT_TRUE(window->GetBoundsRect(ui::AXCoordinateSystem::kScreenDIPs,
+                                      ui::AXClippingBehavior::kUnclipped,
+                                      nullptr) == gfx::Rect(10, 20, 1280, 720));
 
-    // Destroying a separate headless or non-owning engine must not detach the
-    // active UI view or break lazy "resID" recovery.
+    // Constructing and destroying a second non-semantic FlutterTizenView (or a
+    // headless engine) after the primary engine already owns the accessibility
+    // window must not overwrite the bound view, geometry, or lazy "resID"
+    // recovery.
     {
       auto headless_engine = std::make_unique<FlutterTizenEngine>(project);
       headless_engine->StopEngine();
+
+      auto non_semantic_engine = std::make_unique<FlutterTizenEngine>(project);
+      EngineModifier non_semantic_modifier(non_semantic_engine.get());
+      non_semantic_modifier.SetEngine(
+          reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2));
+      non_semantic_modifier.embedder_api().Shutdown = [](auto engine) {
+        return kSuccess;
+      };
+      auto non_semantic_tizen_view = std::make_unique<TestTizenView>();
+      non_semantic_tizen_view->geometry = {0, 0, 300, 200};
+      non_semantic_tizen_view->resource_id = 99;
+      FlutterTizenView non_semantic_view(
+          kImplicitViewId, std::move(non_semantic_tizen_view),
+          std::move(non_semantic_engine), kEVulkan);
+
+      EXPECT_EQ(
+          FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"), "");
+      EXPECT_TRUE(window->GetBoundsRect(ui::AXCoordinateSystem::kScreenDIPs,
+                                        ui::AXClippingBehavior::kUnclipped,
+                                        nullptr) ==
+                  gfx::Rect(10, 20, 1280, 720));
     }
 
     // Once the native window resource ID becomes available, querying ATK
@@ -194,18 +214,36 @@ TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
     EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
               "7");
 
-    // Destroying another non-owning engine or view while "resID" is active must
-    // preserve the bound window's "resID".
+    // Creating another view (even if it enables semantics before publishing a
+    // semantics tree) and destroying it must preserve the active owner's
+    // geometry and "resID".
     {
-      auto extra_engine = std::make_unique<FlutterTizenEngine>(project);
-      EngineModifier extra_modifier(extra_engine.get());
-      extra_modifier.SetEngine(
+      auto other_engine = std::make_unique<FlutterTizenEngine>(project);
+      FlutterTizenEngine* other_engine_ptr = other_engine.get();
+      EngineModifier other_modifier(other_engine_ptr);
+      other_modifier.SetEngine(
           reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(3));
-      extra_modifier.embedder_api().Shutdown = [](auto engine) {
+      other_modifier.embedder_api().UpdateSemanticsEnabled = MOCK_ENGINE_PROC(
+          UpdateSemanticsEnabled,
+          ([](auto engine, bool enabled) { return kSuccess; }));
+      other_modifier.embedder_api().Shutdown = [](auto engine) {
         return kSuccess;
       };
+      auto other_tizen_view = std::make_unique<TestTizenView>();
+      other_tizen_view->geometry = {5, 5, 400, 300};
+      other_tizen_view->resource_id = 88;
+      FlutterTizenView other_view(kImplicitViewId, std::move(other_tizen_view),
+                                  std::move(other_engine), kEVulkan);
+      other_engine_ptr->SetSemanticsEnabled(true);
+
+      EXPECT_EQ(
+          FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
+          "7");
+      EXPECT_TRUE(window->GetBoundsRect(ui::AXCoordinateSystem::kScreenDIPs,
+                                        ui::AXClippingBehavior::kUnclipped,
+                                        nullptr) ==
+                  gfx::Rect(10, 20, 1280, 720));
     }
-    other_view.reset();
     EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
               "7");
   }
