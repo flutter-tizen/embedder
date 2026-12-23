@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include "flutter/shell/platform/tizen/flutter_platform_node_delegate_tizen.h"
 #include "flutter/shell/platform/tizen/logger.h"
 #include "flutter/shell/platform/tizen/system_utils.h"
 #include "flutter/shell/platform/tizen/tizen_renderer_egl.h"
@@ -64,6 +65,12 @@ FlutterTizenView::~FlutterTizenView() {
       platform_view_channel_->Dispose();
     }
     engine_->StopEngine();
+  }
+  if (tizen_view_) {
+    if (auto window =
+            FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock()) {
+      window->DetachView(tizen_view_.get());
+    }
   }
 }
 

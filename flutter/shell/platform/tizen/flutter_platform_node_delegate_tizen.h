@@ -53,6 +53,7 @@ class FlutterPlatformWindowDelegateTizen
 
   void SetGeometry(int32_t x, int32_t y, int32_t width, int32_t height);
   void SetView(TizenViewBase* view);
+  void DetachView(const TizenViewBase* view);
   void SetResourceId(uint32_t resource_id);
   void SetRootNode(std::weak_ptr<FlutterPlatformNodeDelegate> node);
 

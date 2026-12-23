@@ -269,9 +269,11 @@ void FlutterTizenEngine::UpdateDisplay(
 }
 
 bool FlutterTizenEngine::StopEngine() {
-  if (auto window =
-          FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock()) {
-    window->SetView(nullptr);
+  if (view_ && view_->tizen_view()) {
+    if (auto window =
+            FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock()) {
+      window->DetachView(view_->tizen_view());
+    }
   }
   if (engine_) {
     for (const auto& [callback, registrar] :

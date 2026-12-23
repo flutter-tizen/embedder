@@ -140,6 +140,17 @@ TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
   properties.aot_library_path = "/foo/libapp.so";
 
   FlutterProjectBundle project(properties);
+  auto other_engine = std::make_unique<FlutterTizenEngine>(project);
+  EngineModifier other_modifier(other_engine.get());
+  other_modifier.SetEngine(
+      reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(2));
+  other_modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
+  auto other_tizen_view = std::make_unique<TestTizenView>();
+  other_tizen_view->resource_id = 99;
+  auto other_view = std::make_unique<FlutterTizenView>(
+      kImplicitViewId, std::move(other_tizen_view), std::move(other_engine),
+      kEVulkan);
+
   auto engine = std::make_unique<FlutterTizenEngine>(project);
   FlutterTizenEngine* engine_ptr = engine.get();
 
@@ -169,10 +180,32 @@ TEST(FlutterTizenViewTest, ExposesWindowResourceIdInAccessibilityAttributes) {
     EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
               "");
 
+    // Destroying a separate headless or non-owning engine must not detach the
+    // active UI view or break lazy "resID" recovery.
+    {
+      auto headless_engine = std::make_unique<FlutterTizenEngine>(project);
+      headless_engine->StopEngine();
+    }
+
     // Once the native window resource ID becomes available, querying ATK
     // attributes lazily resolves and exposes "resID" for screen-reader window
     // matching.
     tizen_view_ptr->resource_id = 7;
+    EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
+              "7");
+
+    // Destroying another non-owning engine or view while "resID" is active must
+    // preserve the bound window's "resID".
+    {
+      auto extra_engine = std::make_unique<FlutterTizenEngine>(project);
+      EngineModifier extra_modifier(extra_engine.get());
+      extra_modifier.SetEngine(
+          reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(3));
+      extra_modifier.embedder_api().Shutdown = [](auto engine) {
+        return kSuccess;
+      };
+    }
+    other_view.reset();
     EXPECT_EQ(FindAtkAttribute(atk_object_get_attributes(window_atk), "resID"),
               "7");
   }

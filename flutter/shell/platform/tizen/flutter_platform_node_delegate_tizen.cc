@@ -197,6 +197,12 @@ void FlutterPlatformWindowDelegateTizen::SetView(TizenViewBase* view) {
   UpdateResourceIdAttribute(view_ ? view_->GetResourceId() : 0);
 }
 
+void FlutterPlatformWindowDelegateTizen::DetachView(const TizenViewBase* view) {
+  if (view && view_ == view) {
+    SetView(nullptr);
+  }
+}
+
 void FlutterPlatformWindowDelegateTizen::SetResourceId(uint32_t resource_id) {
   UpdateResourceIdAttribute(resource_id);
 }
