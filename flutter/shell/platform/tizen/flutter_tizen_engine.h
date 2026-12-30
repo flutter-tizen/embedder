@@ -249,7 +249,7 @@ class FlutterTizenEngine {
   // AOT data for this engine instance, if applicable.
   UniqueAotDataPtr aot_data_;
 
-  // Receives view-related callbacks. This will be null for headless engines.
+  // Null for headless engines.
   FlutterTizenEngineDelegate* delegate_ = nullptr;
 
   // The plugin messenger handle given to API clients.

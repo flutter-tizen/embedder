@@ -541,7 +541,6 @@ void FlutterTizenEngine::OnUpdateSemantics(
     return;
   }
 
-  // Attaches the accessibility root to the window delegate.
   std::weak_ptr<FlutterPlatformNodeDelegate> root =
       accessibility_bridge_->GetFlutterPlatformNodeDelegateFromID(0);
   std::shared_ptr<FlutterPlatformWindowDelegateTizen> window =
