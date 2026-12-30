@@ -174,40 +174,41 @@ FlutterRendererConfig TizenRendererVulkan::GetRendererConfig() {
       [](void* user_data, FlutterVulkanInstanceHandle instance,
          const char* name) -> void* {
     auto* engine = reinterpret_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererVulkan*>(engine->renderer());
+    if (!renderer) {
       return nullptr;
     }
-    return dynamic_cast<TizenRendererVulkan*>(engine->renderer())
-        ->GetInstanceProcAddress(instance, name);
+    return renderer->GetInstanceProcAddress(instance, name);
   };
   config.vulkan.get_next_image_callback =
       [](void* user_data, const FlutterFrameInfo* frame) -> FlutterVulkanImage {
     auto* engine = reinterpret_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererVulkan*>(engine->renderer());
+    if (!renderer) {
       return FlutterVulkanImage();
     }
-    return dynamic_cast<TizenRendererVulkan*>(engine->renderer())
-        ->GetNextImage(frame);
+    return renderer->GetNextImage(frame);
   };
   config.vulkan.present_image_callback =
       [](void* user_data, const FlutterVulkanImage* image) -> bool {
     auto* engine = reinterpret_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererVulkan*>(engine->renderer());
+    if (!renderer) {
       return false;
     }
 
-    return dynamic_cast<TizenRendererVulkan*>(engine->renderer())
-        ->Present(image);
+    return renderer->Present(image);
   };
   config.vulkan.external_texture_frame_callback =
       [](void* user_data, int64_t texture_id, size_t width, size_t height,
          FlutterVulkanExternalTexture* texture) -> bool {
     auto* engine = reinterpret_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* texture_registrar = engine->texture_registrar();
+    if (!texture_registrar) {
       return false;
     }
-    return engine->texture_registrar()->PopulateVulkanTexture(texture_id, width,
-                                                              height, texture);
+    return texture_registrar->PopulateVulkanTexture(texture_id, width, height,
+                                                    texture);
   };
   config.vulkan.cache_path =
       cache_path_.empty() ? nullptr : cache_path_.c_str();

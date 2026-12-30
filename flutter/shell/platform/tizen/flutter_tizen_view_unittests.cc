@@ -44,6 +44,12 @@ class TestTizenView : public TizenWindow {
   bool activated = false;
 };
 
+bool was_registrar_view_cleared = false;
+
+void CheckRegistrarViewCleared(FlutterDesktopPluginRegistrarRef registrar) {
+  was_registrar_view_cleared = registrar->view == nullptr;
+}
+
 TEST(FlutterTizenViewTest, SendsAndRequestsViewFocus) {
   {
     FlutterDesktopEngineProperties properties = {};
@@ -107,6 +113,51 @@ TEST(FlutterTizenViewTest, SendsAndRequestsViewFocus) {
     view.OnFocusChangeRequest(request);
     EXPECT_FALSE(tizen_view_ptr->activated);
   }
+}
+
+TEST(FlutterTizenViewTest, DoesNotRunHeadlessWhenRendererCreationFails) {
+  FlutterDesktopEngineProperties properties = {};
+  properties.assets_path = "/foo/flutter_assets";
+  properties.icu_data_path = "/foo/icudtl.dat";
+  properties.aot_library_path = "/foo/libapp.so";
+
+  FlutterProjectBundle project(properties);
+  auto engine = std::make_unique<FlutterTizenEngine>(project);
+  auto tizen_view = std::make_unique<TestTizenView>();
+  FlutterTizenView view(kImplicitViewId, std::move(tizen_view),
+                        std::move(engine),
+                        static_cast<FlutterDesktopRendererType>(-1));
+
+  ASSERT_EQ(view.engine()->renderer(), nullptr);
+  EXPECT_FALSE(view.engine()->RunEngine());
+  EXPECT_FALSE(view.engine()->IsRunning());
+}
+
+TEST(FlutterTizenViewTest, ClearsRegistrarViewBeforeEngineShutdown) {
+  was_registrar_view_cleared = false;
+  FlutterDesktopEngineProperties properties = {};
+  properties.assets_path = "/foo/flutter_assets";
+  properties.icu_data_path = "/foo/icudtl.dat";
+  properties.aot_library_path = "/foo/libapp.so";
+
+  FlutterProjectBundle project(properties);
+  auto engine = std::make_unique<FlutterTizenEngine>(project);
+  FlutterDesktopPluginRegistrarRef registrar = engine->plugin_registrar();
+  EngineModifier modifier(engine.get());
+  modifier.SetEngine(reinterpret_cast<FLUTTER_API_SYMBOL(FlutterEngine)>(1));
+  modifier.embedder_api().Shutdown = [](auto engine) { return kSuccess; };
+  engine->AddPluginRegistrarDestructionCallback(CheckRegistrarViewCleared,
+                                                registrar);
+
+  auto tizen_view = std::make_unique<TestTizenView>();
+  auto view = std::make_unique<FlutterTizenView>(
+      kImplicitViewId, std::move(tizen_view), std::move(engine),
+      static_cast<FlutterDesktopRendererType>(-1));
+  registrar->view = reinterpret_cast<FlutterDesktopViewRef>(view.get());
+  EXPECT_EQ(FlutterDesktopPluginRegistrarGetView(registrar), registrar->view);
+
+  view.reset();
+  EXPECT_TRUE(was_registrar_view_cleared);
 }
 
 }  // namespace

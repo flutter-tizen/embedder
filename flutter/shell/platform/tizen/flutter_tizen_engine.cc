@@ -12,7 +12,6 @@
 #include "flutter/shell/platform/tizen/accessibility_bridge_tizen.h"
 #include "flutter/shell/platform/tizen/flutter_platform_node_delegate_tizen.h"
 #include "flutter/shell/platform/tizen/flutter_tizen_display_monitor.h"
-#include "flutter/shell/platform/tizen/flutter_tizen_view.h"
 #include "flutter/shell/platform/tizen/logger.h"
 #include "flutter/shell/platform/tizen/system_utils.h"
 #ifdef USE_TCORE_WL
@@ -85,25 +84,37 @@ FlutterTizenEngine::~FlutterTizenEngine() {
   StopEngine();
 }
 
-std::unique_ptr<TizenRenderer> FlutterTizenEngine::CreateRenderer(
+bool FlutterTizenEngine::CreateRenderer(
+    TizenViewBase* view,
     FlutterDesktopRendererType renderer_type) {
+  renderer_.reset();
+  if (!view) {
+    return false;
+  }
   switch (renderer_type) {
     case FlutterDesktopRendererType::kEGL:
-      return std::make_unique<TizenRendererEgl>(
-          view_->tizen_view(), project_->HasArgument("--enable-impeller"),
+      renderer_ = std::make_unique<TizenRendererEgl>(
+          view, project_->HasArgument("--enable-impeller"),
           project_->HasArgument("--enable-flutter-gpu"));
+      break;
     case FlutterDesktopRendererType::kEVulkan:
 #ifdef FLUTTER_TIZEN_EXPERIMENTAL
-      return std::make_unique<TizenRendererVulkan>(view_->tizen_view());
+      renderer_ = std::make_unique<TizenRendererVulkan>(view);
 #else
-      return nullptr;
+      renderer_ = nullptr;
 #endif
+      break;
   }
+  return renderer_ != nullptr;
 }
 
 bool FlutterTizenEngine::RunEngine() {
   if (engine_ != nullptr) {
     FT_LOG(Error) << "The engine has already started.";
+    return false;
+  }
+  if (delegate_ && !renderer_) {
+    FT_LOG(Error) << "The renderer has not been created.";
     return false;
   }
   if (IsHeaded() && !renderer_->IsValid()) {
@@ -203,8 +214,8 @@ bool FlutterTizenEngine::RunEngine() {
   args.view_focus_change_request_callback =
       [](const FlutterViewFocusChangeRequest* request, void* user_data) {
         auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-        if (engine->view()) {
-          engine->view()->OnFocusChangeRequest(*request);
+        if (engine->delegate_) {
+          engine->delegate_->OnFocusChangeRequest(*request);
         }
       };
 
@@ -286,17 +297,10 @@ bool FlutterTizenEngine::StopEngine() {
       PostRenderThreadTask([this] { renderer_->OnEngineShutdown(); });
     }
     FlutterEngineResult result = embedder_api_.Shutdown(engine_);
-    view_ = nullptr;
     engine_ = nullptr;
     return (result == kSuccess);
   }
   return false;
-}
-
-void FlutterTizenEngine::SetView(FlutterTizenView* view,
-                                 FlutterDesktopRendererType renderer_type) {
-  view_ = view;
-  renderer_ = CreateRenderer(renderer_type);
 }
 
 void FlutterTizenEngine::AddPluginRegistrarDestructionCallback(
@@ -533,12 +537,19 @@ void FlutterTizenEngine::OnUpdateSemantics(
 
   accessibility_bridge_->CommitUpdates();
 
+  if (!delegate_) {
+    return;
+  }
+
   // Attaches the accessibility root to the window delegate.
   std::weak_ptr<FlutterPlatformNodeDelegate> root =
       accessibility_bridge_->GetFlutterPlatformNodeDelegateFromID(0);
   std::shared_ptr<FlutterPlatformWindowDelegateTizen> window =
       FlutterPlatformAppDelegateTizen::GetInstance().GetWindow().lock();
-  TizenGeometry geometry = view_->tizen_view()->GetGeometry();
+  if (!window) {
+    return;
+  }
+  TizenGeometry geometry = delegate_->GetGeometry();
   window->SetGeometry(geometry.left, geometry.top, geometry.width,
                       geometry.height);
   window->SetRootNode(root);

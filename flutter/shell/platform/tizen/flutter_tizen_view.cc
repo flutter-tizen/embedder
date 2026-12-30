@@ -50,7 +50,8 @@ FlutterTizenView::FlutterTizenView(FlutterViewId view_id,
       engine_(std::move(engine)),
       user_pixel_ratio_(user_pixel_ratio) {
   tizen_view_->SetView(this);
-  engine_->SetView(this, renderer_type);
+  engine_->SetDelegate(this);
+  engine_->CreateRenderer(tizen_view_.get(), renderer_type);
   SetupChannels();
 
   if (auto* window = dynamic_cast<TizenWindow*>(tizen_view_.get())) {
@@ -60,11 +61,21 @@ FlutterTizenView::FlutterTizenView(FlutterViewId view_id,
 
 FlutterTizenView::~FlutterTizenView() {
   if (engine_) {
+    engine_->plugin_registrar()->view = nullptr;
     if (platform_view_channel_) {
       platform_view_channel_->Dispose();
     }
     engine_->StopEngine();
+    engine_->SetDelegate(nullptr);
   }
+}
+
+TizenGeometry FlutterTizenView::GetGeometry() {
+  return tizen_view_->GetGeometry();
+}
+
+int32_t FlutterTizenView::GetDpi() {
+  return tizen_view_->GetDpi();
 }
 
 void FlutterTizenView::SetupChannels() {

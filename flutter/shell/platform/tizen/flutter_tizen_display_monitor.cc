@@ -7,7 +7,6 @@
 
 #include "flutter/shell/platform/tizen/flutter_tizen_display_monitor.h"
 #include "flutter/shell/platform/tizen/flutter_tizen_engine.h"
-#include "flutter/shell/platform/tizen/flutter_tizen_view.h"
 #include "flutter/shell/platform/tizen/system_utils.h"
 
 namespace flutter {
@@ -33,12 +32,12 @@ void FlutterTizenDisplayMonitor::UpdateDisplays() {
   display.refresh_rate = 60.0;
 
   int32_t width = 0, height = 0, dpi = 0;
-  FlutterTizenView* view = engine_->view();
-  if (view) {
-    TizenGeometry geometry = view->tizen_view()->GetGeometry();
+  FlutterTizenEngineDelegate* delegate = engine_->delegate();
+  if (delegate) {
+    TizenGeometry geometry = delegate->GetGeometry();
     width = geometry.width;
     height = geometry.height;
-    dpi = view->tizen_view()->GetDpi();
+    dpi = delegate->GetDpi();
   } else {
     system_info_get_platform_int("http://tizen.org/feature/screen.width",
                                  &width);

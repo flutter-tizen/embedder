@@ -33,6 +33,10 @@
 struct FlutterDesktopPluginRegistrar {
   // The engine that owns this state object.
   flutter::FlutterTizenEngine* engine = nullptr;
+
+  // The view associated with the engine, if any. This is only used by the C API
+  // and does not own the view.
+  FlutterDesktopViewRef view = nullptr;
 };
 
 // State associated with the messenger used to communicate with the engine.
@@ -49,7 +53,19 @@ namespace flutter {
 // https://api.flutter.dev/flutter/dart-ui/PlatformDispatcher/implicitView.html
 constexpr FlutterViewId kImplicitViewId = 0;
 
-class FlutterTizenView;
+// Receives view-related callbacks without exposing FlutterTizenView to the
+// engine.
+class FlutterTizenEngineDelegate {
+ public:
+  virtual ~FlutterTizenEngineDelegate() = default;
+
+  virtual void OnFocus(FlutterViewFocusState focus_state) = 0;
+  virtual void OnFocusChangeRequest(
+      const FlutterViewFocusChangeRequest& request) = 0;
+  virtual TizenGeometry GetGeometry() = 0;
+  virtual int32_t GetDpi() = 0;
+  virtual FlutterTransformation GetFlutterTransformation() = 0;
+};
 
 // Manages state associated with the underlying FlutterEngine.
 class FlutterTizenEngine {
@@ -63,9 +79,10 @@ class FlutterTizenEngine {
   FlutterTizenEngine(FlutterTizenEngine const&) = delete;
   FlutterTizenEngine& operator=(FlutterTizenEngine const&) = delete;
 
-  // Creates a GL renderer from the given type.
-  std::unique_ptr<TizenRenderer> CreateRenderer(
-      FlutterDesktopRendererType renderer_type);
+  // Creates a renderer for the given native view. The view is only borrowed
+  // during this call and remains owned by FlutterTizenView.
+  bool CreateRenderer(TizenViewBase* view,
+                      FlutterDesktopRendererType renderer_type);
 
   // Starts running the engine with the given entrypoint. If null, defaults to
   // main().
@@ -79,13 +96,11 @@ class FlutterTizenEngine {
   // Stops the engine.
   bool StopEngine();
 
-  // Sets the view that is displaying this engine's content.
-  void SetView(FlutterTizenView* view,
-               FlutterDesktopRendererType renderer_type);
+  void SetDelegate(FlutterTizenEngineDelegate* delegate) {
+    delegate_ = delegate;
+  }
 
-  // The view displaying this engine's content, if any. This will be null for
-  // headless engines.
-  FlutterTizenView* view() { return view_; }
+  FlutterTizenEngineDelegate* delegate() { return delegate_; }
 
   FlutterDesktopMessengerRef messenger() { return messenger_.get(); }
 
@@ -207,7 +222,7 @@ class FlutterTizenEngine {
   friend class EngineModifier;
 
   // Whether the engine is running in headed or headless mode.
-  bool IsHeaded() { return view_ != nullptr; }
+  bool IsHeaded() { return renderer_ != nullptr; }
 
   // Converts a FlutterPlatformMessage to an equivalent FlutterDesktopMessage.
   FlutterDesktopMessage ConvertToDesktopMessage(
@@ -234,8 +249,8 @@ class FlutterTizenEngine {
   // AOT data for this engine instance, if applicable.
   UniqueAotDataPtr aot_data_;
 
-  // The view displaying the content running in this engine, if any.
-  FlutterTizenView* view_ = nullptr;
+  // Receives view-related callbacks. This will be null for headless engines.
+  FlutterTizenEngineDelegate* delegate_ = nullptr;
 
   // The plugin messenger handle given to API clients.
   std::unique_ptr<FlutterDesktopMessenger> messenger_;

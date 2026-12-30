@@ -41,6 +41,11 @@ class FlutterTizenEngineTest : public ::testing::Test {
   FlutterTizenEngine* engine_ = nullptr;
 };
 
+TEST_F(FlutterTizenEngineTest, CreateRendererRejectsNullView) {
+  EXPECT_FALSE(engine_->CreateRenderer(nullptr, kEGL));
+  EXPECT_EQ(engine_->renderer(), nullptr);
+}
+
 TEST_F(FlutterTizenEngineTest, RunDoesExpectedInitialization) {
   EngineModifier modifier(engine_);
   bool run_called = false;
