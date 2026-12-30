@@ -86,7 +86,7 @@ void FlutterDesktopEngineShutdown(FlutterDesktopEngineRef engine_ref) {
 
 FlutterDesktopViewRef FlutterDesktopPluginRegistrarGetView(
     FlutterDesktopPluginRegistrarRef registrar) {
-  return HandleForView(registrar->engine->view());
+  return registrar->view;
 }
 
 void FlutterDesktopPluginRegistrarEnableInputBlocking(
@@ -173,24 +173,27 @@ void FlutterDesktopEngineNotifyLowMemoryWarning(
 void FlutterDesktopEngineNotifyAppIsInactive(FlutterDesktopEngineRef engine) {
   flutter::FlutterTizenEngine* tizen_engine = EngineFromHandle(engine);
   tizen_engine->lifecycle_channel()->AppIsInactive();
-  if (tizen_engine->view()) {
-    tizen_engine->view()->OnFocus(kUnfocused);
+  auto* delegate = tizen_engine->delegate();
+  if (delegate) {
+    delegate->OnFocus(kUnfocused);
   }
 }
 
 void FlutterDesktopEngineNotifyAppIsResumed(FlutterDesktopEngineRef engine) {
   flutter::FlutterTizenEngine* tizen_engine = EngineFromHandle(engine);
   tizen_engine->lifecycle_channel()->AppIsResumed();
-  if (tizen_engine->view()) {
-    tizen_engine->view()->OnFocus(kFocused);
+  auto* delegate = tizen_engine->delegate();
+  if (delegate) {
+    delegate->OnFocus(kFocused);
   }
 }
 
 void FlutterDesktopEngineNotifyAppIsPaused(FlutterDesktopEngineRef engine) {
   flutter::FlutterTizenEngine* tizen_engine = EngineFromHandle(engine);
   tizen_engine->lifecycle_channel()->AppIsPaused();
-  if (tizen_engine->view()) {
-    tizen_engine->view()->OnFocus(kUnfocused);
+  auto* delegate = tizen_engine->delegate();
+  if (delegate) {
+    delegate->OnFocus(kUnfocused);
   }
 }
 
@@ -233,6 +236,11 @@ FlutterDesktopViewRef FlutterDesktopViewCreateFromNewWindow(
       std::unique_ptr<flutter::FlutterTizenEngine>(EngineFromHandle(engine)),
       window_properties.renderer_type, window_properties.user_pixel_ratio);
 
+  if (!view->engine()->renderer()) {
+    return nullptr;
+  }
+  view->engine()->plugin_registrar()->view = HandleForView(view.get());
+
   if (!view->engine()->IsRunning()) {
     if (!view->engine()->RunEngine()) {
       return nullptr;
@@ -258,7 +266,11 @@ void FlutterDesktopRegisterViewFactory(
     FlutterDesktopPluginRegistrarRef registrar,
     const char* view_type,
     std::unique_ptr<PlatformViewFactory> view_factory) {
-  registrar->engine->view()->platform_view_channel()->ViewFactories().insert(
+  auto* view = ViewFromHandle(registrar->view);
+  if (!view) {
+    return;
+  }
+  view->platform_view_channel()->ViewFactories().insert(
       std::pair<std::string, std::unique_ptr<PlatformViewFactory>>(
           view_type, std::move(view_factory)));
 }

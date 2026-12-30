@@ -24,7 +24,8 @@
 
 namespace flutter {
 
-class FlutterTizenView : public TizenViewEventHandlerDelegate {
+class FlutterTizenView : public TizenViewEventHandlerDelegate,
+                         public FlutterTizenEngineDelegate {
  public:
   FlutterTizenView(FlutterViewId view_id,
                    std::unique_ptr<TizenViewBase> tizen_view,
@@ -51,9 +52,12 @@ class FlutterTizenView : public TizenViewEventHandlerDelegate {
 
   void OnRotate(int32_t degree) override;
 
-  void OnFocus(FlutterViewFocusState focus_state);
+  void OnFocus(FlutterViewFocusState focus_state) override;
 
-  void OnFocusChangeRequest(const FlutterViewFocusChangeRequest& request);
+  void OnFocusChangeRequest(
+      const FlutterViewFocusChangeRequest& request) override;
+  TizenGeometry GetGeometry() override;
+  int32_t GetDpi() override;
 
   void OnPointerMove(double x,
                      double y,
@@ -99,7 +103,7 @@ class FlutterTizenView : public TizenViewEventHandlerDelegate {
 
   void OnCommit(const std::string& str) override;
 
-  FlutterTransformation GetFlutterTransformation() {
+  FlutterTransformation GetFlutterTransformation() override {
     return flutter_transformation_;
   }
 

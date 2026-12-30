@@ -4,7 +4,6 @@
 
 #include "flutter/shell/platform/tizen/tizen_renderer_gl.h"
 #include "flutter/shell/platform/tizen/flutter_tizen_engine.h"
-#include "flutter/shell/platform/tizen/flutter_tizen_view.h"
 #include "flutter/shell/platform/tizen/tizen_view_base.h"
 #include "flutter/shell/platform/tizen/tizen_window.h"
 
@@ -18,66 +17,72 @@ FlutterRendererConfig TizenRendererGL::GetRendererConfig() {
   config.open_gl.struct_size = sizeof(config.open_gl);
   config.open_gl.make_current = [](void* user_data) -> bool {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererGL*>(engine->renderer());
+    if (!renderer) {
       return false;
     }
-    return dynamic_cast<TizenRendererGL*>(engine->renderer())->OnMakeCurrent();
+    return renderer->OnMakeCurrent();
   };
   config.open_gl.make_resource_current = [](void* user_data) -> bool {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererGL*>(engine->renderer());
+    if (!renderer) {
       return false;
     }
-    return dynamic_cast<TizenRendererGL*>(engine->renderer())
-        ->OnMakeResourceCurrent();
+    return renderer->OnMakeResourceCurrent();
   };
   config.open_gl.clear_current = [](void* user_data) -> bool {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererGL*>(engine->renderer());
+    if (!renderer) {
       return false;
     }
-    return dynamic_cast<TizenRendererGL*>(engine->renderer())->OnClearCurrent();
+    return renderer->OnClearCurrent();
   };
   config.open_gl.present = [](void* user_data) -> bool {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererGL*>(engine->renderer());
+    if (!renderer) {
       return false;
     }
-    return dynamic_cast<TizenRendererGL*>(engine->renderer())->OnPresent();
+    return renderer->OnPresent();
   };
   config.open_gl.fbo_callback = [](void* user_data) -> uint32_t {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererGL*>(engine->renderer());
+    if (!renderer) {
       return false;
     }
-    return dynamic_cast<TizenRendererGL*>(engine->renderer())->OnGetFBO();
+    return renderer->OnGetFBO();
   };
   config.open_gl.surface_transformation =
       [](void* user_data) -> FlutterTransformation {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* delegate = engine->delegate();
+    if (!delegate) {
       return FlutterTransformation();
     }
-    return engine->view()->GetFlutterTransformation();
+    return delegate->GetFlutterTransformation();
   };
   config.open_gl.gl_proc_resolver = [](void* user_data,
                                        const char* name) -> void* {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->view()) {
+    auto* renderer = dynamic_cast<TizenRendererGL*>(engine->renderer());
+    if (!renderer) {
       return nullptr;
     }
-    return dynamic_cast<TizenRendererGL*>(engine->renderer())
-        ->OnProcResolver(name);
+    return renderer->OnProcResolver(name);
   };
   config.open_gl.gl_external_texture_frame_callback =
       [](void* user_data, int64_t texture_id, size_t width, size_t height,
          FlutterOpenGLTexture* texture) -> bool {
     auto* engine = static_cast<FlutterTizenEngine*>(user_data);
-    if (!engine->texture_registrar()) {
+    auto* texture_registrar = engine->texture_registrar();
+    if (!texture_registrar) {
       return false;
     }
-    return engine->texture_registrar()->PopulateGLTexture(texture_id, width,
-                                                          height, texture);
+    return texture_registrar->PopulateGLTexture(texture_id, width, height,
+                                                texture);
   };
   return config;
 }
